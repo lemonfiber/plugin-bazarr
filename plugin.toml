@@ -3,7 +3,7 @@ schema_version = 1
 [plugin]
 id          = "bazarr"
 name        = "Bazarr"
-version     = "1.0.0"
+version     = "0.18.0"
 description = "Finds and downloads subtitles"
 without_it  = "No automatic subtitles"
 upstream    = "https://github.com/morpheus65535/bazarr"
