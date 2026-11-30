@@ -1,5 +1,5 @@
 {
-  "recorded_from": "lscr.io/linuxserver/bazarr@sha256:c1673816321156b904af9b7e6415ea547ae9622e4acc375358f1e1eb9ed1e904",
+  "recorded_from": "lscr.io/linuxserver/bazarr@sha256:b3db4247d3afa0c68bc5aa311bedd67b1caf4b3eabc3a85577682970435d5013",
   "note": "Its own state, asked for presenting nothing, on a fresh instance. A refusal is the pass: it holds subtitle-provider accounts and a path into the library, and neither is something the network may read.",
   "request": {"method": "GET", "path": "/api/system/status"},
   "response": {
