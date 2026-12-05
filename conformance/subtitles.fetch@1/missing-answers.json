@@ -1,0 +1,10 @@
+{
+  "recorded_from": "lscr.io/linuxserver/bazarr@sha256:b3db4247d3afa0c68bc5aa311bedd67b1caf4b3eabc3a85577682970435d5013",
+  "note": "A fresh Bazarr tracks no title, so no title lacks a wanted language.",
+  "request": {"method": "POST", "path": "/lemonfiber/subtitles.fetch/v1/missing", "accept": "application/json"},
+  "response": {
+    "status": 200,
+    "headers": {"content-type": "application/json"},
+    "json": []
+  }
+}
