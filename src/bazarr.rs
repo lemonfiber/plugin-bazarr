@@ -87,6 +87,15 @@ impl Bazarr {
     }
 
     fn settings(&self, method: Method, form: Option<String>) -> Result<Request, Failure> {
+        self.request(method, SETTINGS, form)
+    }
+
+    fn request(
+        &self,
+        method: Method,
+        path: &str,
+        form: Option<String>,
+    ) -> Result<Request, Failure> {
         let key = self.held.key().map_err(|why| {
             self.endpoint
                 .refused(&format!("this adapter holds no key for Bazarr: {why}"))
@@ -97,7 +106,7 @@ impl Bazarr {
         }
         Ok(Request {
             method,
-            url: self.endpoint.url(SETTINGS),
+            url: self.endpoint.url(path),
             headers,
             body: form,
             pinned: None,
@@ -207,6 +216,9 @@ fn a_host(host: &str) -> bool {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'.')
 }
+
+mod finding;
+pub mod providers;
 
 #[cfg(test)]
 mod tests;

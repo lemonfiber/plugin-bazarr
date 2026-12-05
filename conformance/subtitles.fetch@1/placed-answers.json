@@ -1,0 +1,10 @@
+{
+  "recorded_from": "lscr.io/linuxserver/bazarr@sha256:b3db4247d3afa0c68bc5aa311bedd67b1caf4b3eabc3a85577682970435d5013",
+  "note": "A fresh Bazarr holds no title, so what was placed for one is refused rather than answered as nothing.",
+  "request": {"method": "POST", "path": "/lemonfiber/subtitles.fetch/v1/placed", "accept": "application/json"},
+  "response": {
+    "status": 500,
+    "headers": {"content-type": "application/problem+json"},
+    "json": {"detail": "the subtitle finder holds no such title", "type": "refused"}
+  }
+}
