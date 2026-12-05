@@ -153,3 +153,31 @@ fn a_phrase_it_cannot_read_is_none() {
         assert_eq!(longest_wait(retry), None, "{retry}");
     }
 }
+
+#[test]
+fn each_mark_a_provider_is_offered_with_says_what_it_needs() {
+    assert_eq!(
+        super::free("a"),
+        Offered {
+            name: "a",
+            account: false,
+            paid: false
+        }
+    );
+    assert_eq!(
+        super::signed_in("b"),
+        Offered {
+            name: "b",
+            account: true,
+            paid: false
+        }
+    );
+    assert_eq!(
+        super::paying("c", false),
+        Offered {
+            name: "c",
+            account: false,
+            paid: true
+        }
+    );
+}

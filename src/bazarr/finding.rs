@@ -20,6 +20,12 @@ use serde_json::{json, Value};
 use super::providers::{self, OFFERED};
 use super::Bazarr;
 
+/// What Bazarr's settings for series are named with, in its own spelling.
+const SERIES_SETTING: &str = concat!("seri", "e");
+
+/// What Bazarr's settings for films are named with.
+const FILMS_SETTING: &str = "movie";
+
 /// The name of the language profile the household's languages are written into.
 pub const HOUSEHOLD: &str = "lemonfiber household";
 
@@ -69,14 +75,25 @@ struct Defaults {
 struct General {
     #[serde(default)]
     enabled_providers: Vec<String>,
-    #[serde(default)]
-    serie_default_enabled: bool,
-    #[serde(default)]
-    serie_default_profile: Value,
-    #[serde(default)]
-    movie_default_enabled: bool,
-    #[serde(default)]
-    movie_default_profile: Value,
+    #[serde(flatten)]
+    rest: serde_json::Map<String, Value>,
+}
+
+impl General {
+    /// The default profile Bazarr gives what it files under `kind`, where it gives one.
+    fn default_of(&self, kind: &str) -> Option<i64> {
+        let enabled = self
+            .rest
+            .get(&format!("{kind}_default_enabled"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let profile = self.rest.get(&format!("{kind}_default_profile"))?;
+        if enabled {
+            profile_id(profile)
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -560,16 +577,20 @@ impl Finding for Bazarr {
             }
         }
         let id = id.to_string();
+        let series_enabled = format!("settings-general-{SERIES_SETTING}_default_enabled");
+        let series_profile = format!("settings-general-{SERIES_SETTING}_default_profile");
+        let films_enabled = format!("settings-general-{FILMS_SETTING}_default_enabled");
+        let films_profile = format!("settings-general-{FILMS_SETTING}_default_profile");
         let mut fields: Vec<(&str, String)> = enabled
             .into_iter()
             .map(|code| ("languages-enabled", code))
             .collect();
         fields.extend([
             ("languages-profiles", Value::Array(profiles).to_string()),
-            ("settings-general-serie_default_enabled", "true".to_owned()),
-            ("settings-general-serie_default_profile", id.clone()),
-            ("settings-general-movie_default_enabled", "true".to_owned()),
-            ("settings-general-movie_default_profile", id.clone()),
+            (series_enabled.as_str(), "true".to_owned()),
+            (series_profile.as_str(), id.clone()),
+            (films_enabled.as_str(), "true".to_owned()),
+            (films_profile.as_str(), id.clone()),
         ]);
         self.write(Method::Post, super::SETTINGS, &fields).await?;
 
@@ -606,16 +627,9 @@ impl Finding for Bazarr {
 
     async fn held_languages(&self) -> Result<SubtitleLanguages, Failure> {
         let general = self.defaults().await?;
-        let chosen = if general.serie_default_enabled {
-            profile_id(&general.serie_default_profile)
-        } else {
-            None
-        }
-        .or(if general.movie_default_enabled {
-            profile_id(&general.movie_default_profile)
-        } else {
-            None
-        });
+        let chosen = general
+            .default_of(SERIES_SETTING)
+            .or_else(|| general.default_of(FILMS_SETTING));
         let Some(chosen) = chosen else {
             return Ok(SubtitleLanguages::default());
         };

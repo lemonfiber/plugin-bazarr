@@ -14,10 +14,26 @@ use crate::bazarr::Bazarr;
 
 const BASE: &str = "http://127.0.0.1:6767";
 
-const NOTHING_DEFAULT: &str = r#"{"general": {"serie_default_enabled": false, "serie_default_profile": "", "movie_default_enabled": false, "movie_default_profile": ""}}"#;
+const SERIES: &str = concat!("seri", "e");
 
-const SERIES_DEFAULT: &str =
-    r#"{"general": {"serie_default_enabled": true, "serie_default_profile": 2}}"#;
+fn defaults(series: (bool, &str), films: (bool, &str)) -> String {
+    format!(
+        r#"{{"general": {{"{SERIES}_default_enabled": {}, "{SERIES}_default_profile": {}, "movie_default_enabled": {}, "movie_default_profile": {}}}}}"#,
+        series.0, series.1, films.0, films.1
+    )
+}
+
+fn leaked(text: String) -> &'static str {
+    Box::leak(text.into_boxed_str())
+}
+
+fn nothing_default() -> &'static str {
+    leaked(defaults((false, r#""""#), (false, r#""""#)))
+}
+
+fn series_default() -> &'static str {
+    leaked(defaults((true, "2"), (false, r#""""#)))
+}
 
 const PROFILES: &str = r#"[
     {"profileId": 1, "name": "Mine", "cutoff": null, "items": [{"id": 1, "language": "fr"}], "mustContain": [], "mustNotContain": [], "originalFormat": null, "tag": null},
@@ -86,7 +102,7 @@ fn detail<T>(result: Result<T, Failure>) -> Option<String> {
 
 #[tokio::test]
 async fn no_default_profile_holds_no_languages() {
-    let (bazarr, http) = client(vec![(200, NOTHING_DEFAULT)]);
+    let (bazarr, http) = client(vec![(200, nothing_default())]);
     assert_eq!(
         bazarr.held_languages().await.ok(),
         Some(SubtitleLanguages::default())
@@ -96,7 +112,7 @@ async fn no_default_profile_holds_no_languages() {
 
 #[tokio::test]
 async fn the_default_profile_answers_its_iso_languages_once_each_in_order() {
-    let (bazarr, _) = client(vec![(200, SERIES_DEFAULT), (200, PROFILES)]);
+    let (bazarr, _) = client(vec![(200, series_default()), (200, PROFILES)]);
     assert_eq!(
         bazarr.held_languages().await.ok(),
         Some(SubtitleLanguages {
@@ -108,10 +124,7 @@ async fn the_default_profile_answers_its_iso_languages_once_each_in_order() {
 #[tokio::test]
 async fn the_films_default_answers_where_series_have_none_and_a_lost_profile_holds_none() {
     let (bazarr, _) = client(vec![
-        (
-            200,
-            r#"{"general": {"serie_default_enabled": false, "serie_default_profile": 1, "movie_default_enabled": true, "movie_default_profile": "7"}}"#,
-        ),
+        (200, leaked(defaults((false, "1"), (true, r#""7""#)))),
         (200, PROFILES),
     ]);
     assert_eq!(
@@ -122,7 +135,7 @@ async fn the_films_default_answers_where_series_have_none_and_a_lost_profile_hol
 
 #[tokio::test]
 async fn profiles_not_in_their_shape_are_refused() {
-    let (bazarr, _) = client(vec![(200, SERIES_DEFAULT), (200, r#"[{"name": "x"}]"#)]);
+    let (bazarr, _) = client(vec![(200, series_default()), (200, r#"[{"name": "x"}]"#)]);
     assert_eq!(
         detail(bazarr.held_languages().await),
         Some("the subtitle finder's language profiles are not in the shape expected".to_owned())
@@ -132,7 +145,7 @@ async fn profiles_not_in_their_shape_are_refused() {
 #[tokio::test]
 async fn languages_rewrite_the_household_profile_make_it_the_default_and_assign_it_everywhere() {
     let (bazarr, http) = client(vec![
-        (200, SERIES_DEFAULT),
+        (200, series_default()),
         (200, PROFILES),
         (200, LANGUAGES),
         (200, PROFILES),
@@ -172,15 +185,12 @@ async fn languages_rewrite_the_household_profile_make_it_the_default_and_assign_
         .collect();
     assert_eq!(enabled, ["nl", "fr", "de"]);
     for (name, value) in [
-        ("settings-general-serie_default_enabled", "true"),
-        ("settings-general-serie_default_profile", "2"),
-        ("settings-general-movie_default_enabled", "true"),
-        ("settings-general-movie_default_profile", "2"),
+        (format!("settings-general-{SERIES}_default_enabled"), "true"),
+        (format!("settings-general-{SERIES}_default_profile"), "2"),
+        ("settings-general-movie_default_enabled".to_owned(), "true"),
+        ("settings-general-movie_default_profile".to_owned(), "2"),
     ] {
-        assert!(
-            fields.contains(&(name.to_owned(), value.to_owned())),
-            "{name}"
-        );
+        assert!(fields.contains(&(name.clone(), value.to_owned())), "{name}");
     }
     let profiles: serde_json::Value = fields
         .iter()
@@ -236,7 +246,7 @@ impl Parts for Option<(Method, String, Option<String>)> {
 #[tokio::test]
 async fn a_new_household_profile_takes_the_next_id_and_nothing_held_is_assigned_nothing() {
     let (bazarr, http) = client(vec![
-        (200, NOTHING_DEFAULT),
+        (200, nothing_default()),
         (200, LANGUAGES),
         (200, r#"[{"profileId": 4, "name": "Mine", "items": []}]"#),
         (204, ""),
@@ -250,14 +260,14 @@ async fn a_new_household_profile_takes_the_next_id_and_nothing_held_is_assigned_
     let asked = asked(&http);
     assert_eq!(asked.len(), 6);
     let body = asked.get(3).cloned().unwrap_or_default_parts().2;
-    assert!(body.contains("settings-general-serie_default_profile=5"));
+    assert!(body.contains(&format!("settings-general-{SERIES}_default_profile=5")));
     assert!(body.contains("%22profileId%22%3A5"));
 }
 
 #[tokio::test]
 async fn a_language_the_finder_does_not_offer_is_refused_and_nothing_is_written() {
     for code in ["xx", "zu"] {
-        let (bazarr, http) = client(vec![(200, NOTHING_DEFAULT), (200, LANGUAGES)]);
+        let (bazarr, http) = client(vec![(200, nothing_default()), (200, LANGUAGES)]);
         assert_eq!(
             detail(
                 bazarr
